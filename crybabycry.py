@@ -43,11 +43,12 @@ class Window(QMainWindow):
         self.initWindow()
     def initWindow(self):
         self.setWindowTitle("Percolation Setup")
-        self.CentrakWidget=CentrakWidget(self)
-        self.setCentralWidget(self.CentrakWidget)
+        self.CentralWidget=CentralWidget(self)
+        self.setCentralWidget(self.CentralWidget)
         self.show()
 
-class CentrakWidget(QWidget):
+class CentralWidget(QWidget):
+
     def __init__(self,parent):
         super().__init__(parent)
         self.initWindow()
@@ -106,7 +107,7 @@ class CentrakWidget(QWidget):
         self.ProbabilityValueLabel = QLabel("50")
         self.ProbabilityValueLabel.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.ProbabilityValueLabel.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
-        self.slider.valueChanged.connect(lambda: self.ProbabilityValueLabel.setText(str("0." + self.slider.value())))
+        self.slider.valueChanged.connect(lambda: self.ProbabilityValueLabel.setText("0." + str(self.slider.value())))
         layout.addWidget(self.ProbabilityValueLabel)
 
         self.ShowButton=QPushButton("Show Percolation")
@@ -118,7 +119,7 @@ class CentrakWidget(QWidget):
         self.AnalyticSmothnessLabel.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
         layout.addWidget(self.AnalyticSmothnessLabel)
 
-        self.AnalyticSmothnessLineEdit = QLineEdit("0.05")
+        self.AnalyticSmothnessLineEdit = QLineEdit("0.02")
         self.AnalyticSmothnessLineEdit.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
         layout.addWidget(self.AnalyticSmothnessLineEdit)
 
@@ -126,15 +127,20 @@ class CentrakWidget(QWidget):
         self.AnalyticPrecsionLabel.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
         layout.addWidget(self.AnalyticPrecsionLabel)
 
-        self.AnalyticPrecsionLineEdit = QLineEdit("5")
+        self.AnalyticPrecsionLineEdit = QLineEdit("10")
         self.AnalyticPrecsionLineEdit.setSizePolicy(QSizePolicy.Policy.Preferred,QSizePolicy.Policy.Fixed)
         self.AnalyticPrecsionLineEdit.setValidator(QIntValidator(0, 10))
         layout.addWidget(self.AnalyticPrecsionLineEdit)
 
-        self.AnalyticButton=QPushButton("Show Analytic Curve")
+        self.AnalyticButton=QPushButton("Show Analytic Steps")
         self.AnalyticButton.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
         self.AnalyticButton.clicked.connect(self.AnylticButtonClicked)
         layout.addWidget(self.AnalyticButton)
+
+        self.AnylticLoadingLabel = QLabel("Note: Analytic Calculation may take a while")
+        self.AnylticLoadingLabel.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
+        self.AnylticLoadingLabel.setAlignment(Qt.AlignmentFlag.AlignJustify)
+        layout.addWidget(self.AnylticLoadingLabel)
 
         self.setLayout(layout)
         self.show()
@@ -164,6 +170,10 @@ class CentrakWidget(QWidget):
         Smothness=float(self.AnalyticSmothnessLineEdit.text())
         NumberOfAttempts=int(self.AnalyticPrecsionLineEdit.text())
         x= numpy.arange(0, 1.01, Smothness)
+        loadingSteps=(1/Smothness)/2+2
+        loadingValues=numpy.arange(1, loadingSteps+0.1)/loadingSteps
+        k=0
+        self.AnylticLoadingLabel.setText("")
         y=[]
         for value in x:
             count=0
@@ -174,26 +184,28 @@ class CentrakWidget(QWidget):
                     percolation=SitePercolationCalculations(value,Rows,Cols)
                 if percolation.judgePercolation():
                         count+=1
+            if value>loadingValues[k]:
+                self.AnylticLoadingLabel.setText(self.AnylticLoadingLabel.text()+"*")
+                self.AnylticLoadingLabel.repaint()
+                k+=1
             y.append(count/NumberOfAttempts)
         
-        fig=pyplot.figure("Analytic Graphics",figsize=(10, 6))
+        fig=pyplot.figure("Analytic Graphics",figsize=((1/Smothness)/1.5, 6))
         if bond:
             pyplot.xlabel('Bond Probability')
             pyplot.title('Correlation between Probability and Bond Percolation')
         else:
             pyplot.xlabel('Site Probability')
             pyplot.title('Correlation between Probability and Site Percolation')
-        pyplot.xticks(numpy.arange(0, 1.01, Smothness))
+        pyplot.xticks(numpy.arange(0, 1.01, 0.02),rotation=45)
         pyplot.ylabel('Probability of Percolation')
         pyplot.ylim(0, max(y))
         pyplot.xlim(0, 1)
         pyplot.step(x,y, where='post', marker='o')
         pyplot.grid(True)
         pyplot.show()
+        self.AnylticLoadingLabel.setText("Note: Analytic Calculation may take a while")
         
-    
-
-
 class PercolationWindow(QWidget):
 
     def __init__(self,SquareSize,Rows,Cols,probability):
@@ -243,14 +255,14 @@ class BondPercolationCalculations():
         return 
 
     def judgePercolation(self):
-        for j in range(1):
-            if not self.Visited[0][j]:
-                if(self.judgePercolationBacktrack(0,j)):
+        for i in range(self.Rows):
+            if not self.Visited[i][0]:
+                if(self.judgePercolationBacktrack(i,0)):
                     break
         return self.Precolates
 
     def judgePercolationBacktrack(self,i,j):
-        if i==self.Rows-1:
+        if j==self.Cols-1:
             self.Precolates=True
             return True
         if self.Visited[i][j]:
@@ -343,14 +355,14 @@ class SitePercolationCalculations():
         return 
 
     def judgePercolation(self):
-        for j in range(self.Cols):
-            if not self.Visited[0][j]:
-                if(self.judgePercolationBacktrack(0,j)):
+        for i in range(self.Rows):
+            if not self.Visited[i][0]:
+                if(self.judgePercolationBacktrack(i,0)):
                     break
         return self.Precolates
 
     def judgePercolationBacktrack(self,i,j):
-        if i==self.Rows-1:
+        if j==self.Cols-1:
             self.Precolates=True
             return True
         if self.Visited[i][j] or not self.Sites[i][j]:
